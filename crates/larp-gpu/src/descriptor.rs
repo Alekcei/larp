@@ -1506,10 +1506,17 @@ pub(crate) struct Record {
 /// is no constant buffer view (those name host memory of the draw's own):
 /// what a staged view is found by (`stage`).
 pub(crate) fn staged_record(handle: u64) -> Option<Record> {
-    // (The handle is a view's descriptor slot the title passes back, 32
-    // bytes.)
-    let [tag, i, generation, a, b, c, d, e] = read_record::<8>(handle);
-    (tag == VIEW_TAG && generation >> KIND_SHIFT != CONSTANT).then_some(Record { i, generation, carried: [a, b, c, d, e] })
+    Record::of(&read_record::<8>(handle))
+}
+
+impl Record {
+    /// [`staged_record`] from a record already read
+    /// ([`read_record`]), so a walk that read it once need not read it
+    /// again for each thing it asks of the record.
+    pub(crate) fn of(words: &[u32; 8]) -> Option<Self> {
+        let [tag, i, generation, a, b, c, d, e] = *words;
+        (tag == VIEW_TAG && generation >> KIND_SHIFT != CONSTANT).then_some(Record { i, generation, carried: [a, b, c, d, e] })
+    }
 }
 
 /// A description of `N` words, if the title passes one.
